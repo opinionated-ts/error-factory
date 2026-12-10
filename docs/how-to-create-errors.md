@@ -2,6 +2,8 @@
 
 Use `createError` when multiple errors share a common configuration.
 
+[Documentation index](./index.md)
+
 ## Create a reusable factory
 
 ```ts
@@ -171,8 +173,14 @@ const error = ValidationError({
 Use `context.internal` for operational information that should remain available on the error instance:
 
 ```ts
-const error = ValidationError({
-  code: "SAVE_FAILED",
+const SaveError = createError({
+  name: "SaveError",
+  fixed: {
+    code: "SAVE_FAILED",
+  },
+});
+
+const error = SaveError({
   context: {
     internal: {
       requestId: "req_123",
@@ -184,13 +192,13 @@ const error = ValidationError({
 error.context.internal.requestId;
 ```
 
-`context.public` is included in `toJSON()` and JSON serialization.
+`BaseError.toJSON()` returns an object with `code`, `message`, `context`, and `createdAt`. The `context` value is only `context.public` when present. `JSON.stringify(error)` uses this representation.
 
-`context.internal` is omitted from that representation.
+The serialized representation does not include `name`, `cause`, `stack`, or `context.internal`. When there is no public context, `context` is `undefined` in the `toJSON()` result and is omitted by `JSON.stringify()`.
 
 > [!WARNING]
 >
-> The omission of `internal` from JSON is not a security or confidentiality guarantee. Do not store secrets there.
+> Omitting `internal` from JSON is not a security or confidentiality guarantee. The package does not sanitize context values. Only put information in `context.public` when it is safe to expose, and do not store secrets in `context.internal`.
 
 ## Causes
 
@@ -206,7 +214,7 @@ try {
 }
 ```
 
-The original cause remains available through the standard `Error` API.
+The original cause remains available through the standard `Error` API. `cause` accepts `unknown`, so an explicit `null` is preserved; only `undefined` is treated as absent during factory option merging.
 
 ## `instanceof`
 
@@ -221,6 +229,12 @@ error instanceof Error; // true
 
 This makes factories useful when errors need to be handled by their specific type.
 
-## Next steps
+## Related guides
+
+**Recommended next:**
 
 - [Type Inference](./type-inference.md) — see how the factory configuration shapes each error's type.
+
+**Other guides:**
+
+- [Getting Started](./getting-started.md) — install the package and create your first factory.

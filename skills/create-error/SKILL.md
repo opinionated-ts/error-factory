@@ -147,9 +147,9 @@ context: {
 
 Context is merged recursively, so a call can add properties without replacing the entire context configured in `defaults`.
 
-`context.public` is included in `error.toJSON()` and `JSON.stringify(error)`. `context.internal` is omitted from that representation but remains accessible on the error instance.
+`error.toJSON()` returns `code`, `message`, `context`, and `createdAt`. Its `context` contains only `context.public` when present. `JSON.stringify(error)` uses this representation. It does not include `name`, `cause`, `stack`, or `context.internal`.
 
-The omission of `internal` from JSON **is not a security or confidentiality guarantee**. Do not store secrets there.
+The omission of `internal` from JSON **is not a security or confidentiality guarantee**. The package does not sanitize context values. Put only information safe to expose in `context.public`, and do not store secrets in `context.internal`.
 
 ## `cause`
 

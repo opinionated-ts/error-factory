@@ -2,6 +2,8 @@
 
 `@opinionated-ts/error-factory` lets you define reusable application errors while preserving their exact types through TypeScript inference.
 
+[Documentation index](./index.md)
+
 ## Install
 
 Install with your preferred package manager:
@@ -12,6 +14,8 @@ bun add @opinionated-ts/error-factory
 # yarn add @opinionated-ts/error-factory
 # npm install @opinionated-ts/error-factory
 ```
+
+For coding-agent guidance, you can also [install the `create-error` skill](https://github.com/opinionated-ts/error-factory/tree/main/skills).
 
 ## Create a factory
 
@@ -69,6 +73,12 @@ error.context.public.field; // "email"
 
 No custom error class or manual error type is required.
 
-## Next steps
+## Related guides
+
+**Recommended next:**
 
 - [Creating Errors](./how-to-create-errors.md) — configure factories and create errors for different use cases.
+
+**Other guides:**
+
+- [Type Inference](./type-inference.md) — understand how factory configuration shapes each error's inferred type.

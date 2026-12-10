@@ -48,7 +48,7 @@ const ValidationError = createError({
 const error = ValidationError({
   message: "The email address is invalid.",
   context: {
-    // Public context contains information that can safely be exposed to consumers.
+    // Keep only information intended for error consumers here.
     public: {
       field: "email",
       reason: "invalid_format",
@@ -71,6 +71,8 @@ error.context.internal.validator; // "email-format"
 error instanceof ValidationError; // true
 error instanceof Error; // true
 ```
+
+`error.toJSON()` and `JSON.stringify(error)` expose `code`, `message`, the public context, and `createdAt`. They omit `name`, `cause`, `stack`, and internal context. This is a serialization choice, not data sanitization; only put information safe to expose in `context.public`.
 
 No custom error class. No manual error type. The type is inferred from the factory and the values you provide.
 
@@ -105,6 +107,8 @@ This makes errors easier to understand, inspect, and handle throughout your code
 See [Type Inference](./docs/type-inference.md) for more details and examples.
 
 ## Guides
+
+Browse the [documentation index](./docs/index.md) for the complete set of guides.
 
 - [Getting Started](./docs/getting-started.md) — install the package and create your first error factory.
 - [Creating Errors](./docs/how-to-create-errors.md) — configure defaults, fixed values, context, and causes.
