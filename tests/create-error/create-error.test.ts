@@ -133,6 +133,53 @@ describe("createError factory", () => {
     expect(error.cause).toBe(optionsCause);
   });
 
+  it("should preserve null as a default cause", () => {
+    const factory = createError({
+      defaults: {
+        code: "TEST",
+        cause: null,
+      },
+    });
+
+    expect(factory({}).cause).toBeNull();
+  });
+
+  it("should preserve a null per-error cause over a default cause", () => {
+    const factory = createError({
+      defaults: {
+        code: "TEST",
+        cause: new Error("default"),
+      },
+    });
+
+    expect(factory({ cause: null }).cause).toBeNull();
+  });
+
+  it("should preserve a null fixed cause over defaults and per-error options", () => {
+    const factory = createError({
+      defaults: {
+        code: "TEST",
+        cause: new Error("default"),
+      },
+      fixed: {
+        cause: null,
+      },
+    });
+
+    // @ts-expect-error -- factory-fixed causes cannot be overridden by callers
+    expect(factory({ cause: new Error("options") }).cause).toBeNull();
+  });
+
+  it("should omit cause when every source is undefined", () => {
+    const factory = createError({
+      defaults: {
+        code: "TEST",
+      },
+    });
+
+    expect("cause" in factory({})).toBe(false);
+  });
+
   it("should let fixed values override options for all scalar properties", () => {
     const factory = createError({
       defaults: {

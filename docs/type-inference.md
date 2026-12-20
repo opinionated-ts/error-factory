@@ -4,6 +4,8 @@ The main goal of `@opinionated-ts/error-factory` is to make reusable errors stro
 
 The factory captures the configuration you provide, and each call preserves the most specific values available.
 
+[Documentation index](./index.md)
+
 ## Exact literal inference
 
 Consider:
@@ -251,6 +253,10 @@ both. For `context`, objects are merged recursively, so this applies to
 individual properties rather than replacing the entire context. This lets the
 resulting error type describe the value the implementation actually creates.
 
-## Next steps
+## Related guides
 
+**Other guides:**
+
+- [Getting Started](./getting-started.md) — install the package and create your first factory.
+- [Creating Errors](./how-to-create-errors.md) — configure defaults, fixed values, context, and causes.
 - [Install the `create-error` skill](https://github.com/opinionated-ts/error-factory/tree/main/skills) — add package-specific guidance to your coding agent.

@@ -9,9 +9,9 @@ Install the skill by choosing the command for your preferred package manager:
 <!-- cspell:ignore bunx -->
 
 ```bash
-npx skills add opinionated-ts/error-factory
+bunx skills add opinionated-ts/error-factory
 
-# bunx skills add opinionated-ts/error-factory
+# npx skills add opinionated-ts/error-factory
 # pnpm dlx skills add opinionated-ts/error-factory
 # yarn dlx skills add opinionated-ts/error-factory
 ```

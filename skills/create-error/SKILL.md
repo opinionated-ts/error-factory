@@ -1,38 +1,36 @@
 ---
 name: create-error
-description: "Use for tasks involving `createError` from `@opinionated-ts/error-factory`, especially creating type-safe error factories and their errors with exact, automatic type inference."
+description: Create and use reusable, exactly typed application errors with `@opinionated-ts/error-factory`.
+trigger: When designing, creating, reviewing, or using application errors with `createError` or `BaseError`.
 ---
 
-# Using `createError`
+# Creating typed application errors
 
-`createError` creates a reusable factory for a specific kind of error. The factory can define default values and controlled values that cannot be overridden by individual calls.
+Use `createError` to define reusable error factories. Each factory produces native `Error` instances with a stable name, code, optional message, cause, structured context, and precise inferred types.
 
-Keep factories close to the domain that uses them and give them descriptive names.
+Prefer a factory over manually maintaining a custom error class and a parallel error type when the error only needs structured data. Keep factories close to the domain that owns the errors.
 
-## Creating a factory
+## Create and use a factory
+
+Import `createError` from the package. Call the returned factory directly; do not use `new`.
 
 ```ts
 import { createError } from "@opinionated-ts/error-factory";
 
-export const ValidationError = createError({
-  name: "ValidationError",
-  defaults: {
-    message: "Validation failed",
-  },
+export const UserNotFoundError = createError({
+  name: "UserNotFoundError",
   fixed: {
-    code: "INVALID_EMAIL",
+    code: "USER_NOT_FOUND",
+  },
+  defaults: {
+    message: "The requested user was not found.",
   },
 });
-```
 
-The factory is called directly; it is not instantiated with `new`.
-
-```ts
-const error = ValidationError({
-  message: "The email address is invalid.",
+const error = UserNotFoundError({
   context: {
     public: {
-      field: "email",
+      userId: "user-123",
     },
   },
 });
@@ -40,163 +38,87 @@ const error = ValidationError({
 throw error;
 ```
 
-The created error keeps the configured `name` and can be recognized with `instanceof`:
+The returned value is callable and can also be used with `instanceof`:
 
 ```ts
-error instanceof ValidationError; // true
+error instanceof UserNotFoundError; // true
 error instanceof Error; // true
 ```
 
-## `defaults` and `fixed`
+The factory name defaults to `"Error"`. Every created error must resolve a `code`; `message` is optional.
 
-Use `defaults` for shared values that an individual call may override.
+## Choose defaults and fixed values deliberately
 
-Use `fixed` only for values that must remain under the factory's control.
+Factory options have three levels of precedence:
 
-`defaults` provides a starting value. A value passed when creating an error
-replaces that default, while a value in `fixed` is controlled by the factory
-and takes precedence over both. In other words, calls can customize defaults,
-but cannot change fixed values.
+`fixed` → per-error options → `defaults`
 
-For example:
+- Put shared, overridable values in `defaults`.
+- Put values that must never vary for that factory in `fixed`.
+- Pass request-specific or otherwise variable values when creating the individual error.
+
+Use `fixed` sparingly. Do not fix values such as request IDs, resource identifiers, or messages that legitimately vary between calls.
+
+Every error needs a final `code`. Supply it through `fixed.code`, `defaults.code`, or the individual call. When neither factory option provides it, TypeScript requires the call to provide it. A factory can be called without arguments only when its defaults or fixed options already provide a code.
+
+Fixed properties are removed from the caller's TypeScript options, including fixed nested properties. Unrelated nested properties remain configurable. The runtime also applies fixed values last, so they win if conflicting values bypass normal type checking.
+
+## Preserve the inferred error shape
+
+Let `createError` infer the factory and instance types from their configuration and calls.
+
+- Keep literal names, codes, messages, and context values intact.
+- Avoid manually declaring a parallel error type or widening inferred values to `string` without a reason.
+- Avoid type assertions that hide an invalid factory configuration.
+- Use explicit types only when a public contract genuinely needs them.
+
+The resulting instance exposes its configured `name`, `code`, `message`, `cause`, `context`, and `createdAt`. Context is inferred from the recursive combination of defaults, per-error options, and fixed values.
+
+## Merge context without losing shared data
+
+Use `context.public` for information intended to be included in serialized errors. Use `context.internal` for operational details that must remain available on the error instance but should not be part of its JSON representation.
+
+Context objects are merged recursively in precedence order. A call can add fields while preserving defaults; fixed nested fields take precedence over conflicting values and are not caller-configurable.
+
+Do not treat `context.internal` as secure storage. It remains readable on the error instance, and omitting it from JSON is not sanitization or a confidentiality boundary. Never place secrets or data unsafe to expose in either context section.
+
+## Preserve causes
+
+Pass the original value through `cause` when wrapping an existing failure:
 
 ```ts
-export const ApiError = createError({
-  name: "ApiError",
-  defaults: {
-    message: "An API error occurred.",
-  },
-  fixed: {
-    code: "API_ERROR",
-    context: {
-      internal: {
-        source: "api",
-      },
-    },
-  },
-});
-```
-
-The call can provide a `message` and add additional context:
-
-```ts
-const error = ApiError({
-  message: "Request failed.",
+throw UserNotFoundError({
+  cause,
   context: {
-    internal: {
-      requestPath: "/users",
+    public: {
+      userId,
     },
   },
 });
 ```
 
-`code` cannot be overridden because it is defined in `fixed`. The runtime
-implementation applies fixed values last, even if conflicting options reach
-it; TypeScript also rejects those options in normal use.
+`cause` accepts `unknown`. An explicit `null` is a valid cause and is preserved; only `undefined` is treated as absent when factory options are merged. Do not use nullish coalescing when selecting a cause.
 
-Objects are merged recursively. This also allows only part of an object to be fixed while leaving its other properties configurable.
+## Understand serialization
 
-## `code` and `message`
+`BaseError.toJSON()` returns:
 
-Every error must have a final `code`.
+- `code`
+- `message`
+- `context`, containing only `context.public`
+- `createdAt`
 
-Prefer `fixed.code` when every error from a factory shares the same code. Use a per-error code when calls to the same factory need different codes.
+It omits `name`, `cause`, `stack`, and `context.internal`. `JSON.stringify(error)` uses this representation. These omissions do not sanitize the error instance or make internal context secret.
 
-It can come from:
+The package captures a factory-aware stack trace when the runtime exposes a compatible `Error.captureStackTrace`; do not assume that optional runtime API exists in every environment.
 
-- `fixed.code`
-- the per-error `code`
-- `defaults.code`
+## Choose the appropriate API
 
-If neither `fixed` nor `defaults` provides a `code`, the call must provide one:
+- Use `createError` for reusable, structured error definitions with inferred types.
+- Use `BaseError` directly or extend it only when a custom error class or constructor behavior is actually needed.
+- Use the native `Error` API and its `cause` option when the package's factory configuration is unnecessary.
+- Do not instantiate a factory with `new`, fix values that should vary, or maintain redundant handwritten types.
 
-```ts
-const AppError = createError({
-  name: "AppError",
-});
+## Public API
 
-const error = AppError({
-  code: "SOMETHING_FAILED",
-});
-```
-
-`message` follows the same precedence, but it is optional. It can be defined in `defaults`, overridden by the call, or fixed through `fixed`.
-
-## Context
-
-Use `context.public` for data intended for error consumers:
-
-```ts
-context: {
-  public: {
-    field: "email",
-  },
-}
-```
-
-Use `context.internal` for operational information that should remain available on the instance:
-
-```ts
-context: {
-  internal: {
-    requestId: "req_123",
-    requestPath: "/users",
-  },
-}
-```
-
-Context is merged recursively, so a call can add properties without replacing the entire context configured in `defaults`.
-
-`context.public` is included in `error.toJSON()` and `JSON.stringify(error)`. `context.internal` is omitted from that representation but remains accessible on the error instance.
-
-The omission of `internal` from JSON **is not a security or confidentiality guarantee**. Do not store secrets there.
-
-## `cause`
-
-Use `cause` when wrapping an original error:
-
-```ts
-try {
-  await repository.save(user);
-} catch (cause) {
-  throw ValidationError({
-    cause,
-  });
-}
-```
-
-The original cause is preserved through the standard `Error` API. It is not included in the object returned by `toJSON()`.
-
-## Inferred types
-
-The factory preserves available literal types from its configuration and each individual call.
-
-For example:
-
-```ts
-const error = ValidationError({
-  message: "The email is invalid.",
-});
-```
-
-The resulting `error` type preserves `"INVALID_EMAIL"` and `"The email is invalid."` instead of necessarily widening them to `string`.
-
-Use this inference to keep errors type-safe without manually declaring the type of every instance.
-
-## Practical rules
-
-- Use `createError` when you need a reusable error configuration.
-- Use `defaults` for values that a call may customize.
-- Use `fixed` only for values the factory must always control.
-- Do not fix values that need to vary between requests.
-- Use stable, descriptive error codes.
-- Use `cause` when wrapping an original error.
-- Separate consumer-facing data (`public`) from operational data (`internal`).
-- Do not instantiate the factory with `new`.
-- Do not put secrets in `context.internal`.
-
-## Related & Optionally
-
-Optionally, see the [`@opinionated-ts/error-factory`](https://github.com/opinionated-ts/error-factory) repository for more in-depth guidance about the package, only if this skill does not answer your question or you need additional details.
-
-For functional error handling without throwing, optionally pair `@opinionated-ts/error-factory` with `@opinionated-ts/result` when available.
+The package exports `createError`, `BaseError`, and the related option and factory types: `BaseErrorOptions`, `BaseErrorOptionsWithoutCode`, `ErrorContext`, `ErrorOptions`, `CreateErrorOptions`, and `ErrorFactory`.

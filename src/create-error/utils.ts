@@ -67,7 +67,12 @@ export function mergeErrorOptions<
   const Options extends ErrorOptions,
   const Fixed extends ErrorOptions | undefined,
 >(defaults: Defaults, error: Options, fixed: Fixed): MergeErrorOptions<Defaults, Options, Fixed> {
-  const cause = fixed?.cause ?? error?.cause ?? defaults?.cause;
+  const cause =
+    fixed?.cause !== undefined
+      ? fixed.cause
+      : error.cause !== undefined
+        ? error.cause
+        : defaults?.cause;
   const code = fixed?.code ?? error?.code ?? defaults?.code;
   const message = fixed?.message ?? error?.message ?? defaults?.message;
 
